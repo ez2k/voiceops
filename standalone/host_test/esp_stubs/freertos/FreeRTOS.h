@@ -4,6 +4,7 @@
 typedef uint32_t TickType_t;
 typedef int BaseType_t;
 #define pdMS_TO_TICKS(ms) ((TickType_t)(ms) / 10)
+#define portTICK_PERIOD_MS 10
 #define portMAX_DELAY     0xffffffffu
 #define pdPASS            1
 #define pdTRUE            1

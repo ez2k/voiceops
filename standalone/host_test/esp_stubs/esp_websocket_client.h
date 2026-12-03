@@ -47,8 +47,12 @@ typedef struct {
     int task_prio;
     const char *cert_pem;
     bool disable_auto_reconnect;
-    int network_timeout_ms;
+    bool enable_close_reconnect;
+    int pingpong_timeout_sec;
     bool keep_alive_enable;
+    int reconnect_timeout_ms;
+    int network_timeout_ms;
+    size_t ping_interval_sec;
 } esp_websocket_client_config_t;
 
 typedef void (*esp_event_handler_t)(void *arg, esp_event_base_t base, int32_t id, void *data);
@@ -57,7 +61,5 @@ esp_websocket_client_handle_t esp_websocket_client_init(const esp_websocket_clie
 esp_err_t esp_websocket_register_events(esp_websocket_client_handle_t c, esp_websocket_event_id_t id,
                                         esp_event_handler_t handler, void *arg);
 esp_err_t esp_websocket_client_start(esp_websocket_client_handle_t c);
-esp_err_t esp_websocket_client_close(esp_websocket_client_handle_t c, TickType_t timeout);
-esp_err_t esp_websocket_client_destroy(esp_websocket_client_handle_t c);
-bool esp_websocket_client_is_connected(esp_websocket_client_handle_t c);
 int esp_websocket_client_send_text(esp_websocket_client_handle_t c, const char *data, int len, TickType_t timeout);
+int esp_websocket_client_send_bin(esp_websocket_client_handle_t c, const char *data, int len, TickType_t timeout);

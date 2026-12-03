@@ -1,17 +1,17 @@
 /*
- * 통화 흐름: 벨 N번 → AI 가 받기 → OpenAI Realtime 과 음성 연결 → 도구(끊기·인계·메모) 처리
+ * 통화 흐름: 폰(블루투스 HFP) ⇄ 서버(상시 연결)
  *
- * 폰·AI 콜백은 모두 큐로 받아 agent 태스크 하나에서 순서대로 처리한다.
+ * 받을지·걸지·끊을지는 서버가 정한다. 기기는 폰 이벤트를 서버에 알리고, 서버 명령대로 폰을 움직이고,
+ * AI 가 맡은 통화의 음성을 서버와 주고받는다. 서버 연결이 끊기면 AI 가 맡은 통화는 사람에게 넘긴다.
+ *
+ * 폰·서버 콜백은 모두 큐로 받아 agent 태스크 하나에서 순서대로 처리한다.
  */
 #pragma once
 
-#include <stdbool.h>
-
 #include "settings.h"
 
-/* 블루투스(phone)와 AI 세션을 준비하고 agent 태스크를 시작한다. */
-void agent_start(const settings_t *settings);
+/* 블루투스(phone)와 agent 태스크를 시작한다. */
+void agent_start(void);
 
-/* 전화 없이 AI 음성 수신 속도를 잰다 (결과는 로그). 통화 중에는 무시한다.
- * call_like: 폰의 통화 음성 채널만 열고 실제 통화처럼 시험한다 (블루투스가 무선을 차지하는 상황 재현). */
-void agent_speed_test(bool call_like);
+/* 서버에 연결한다 (끊기면 스스로 다시 붙는다). Wi-Fi(esp_netif)를 시작한 뒤에 부른다. */
+void agent_connect(const settings_t *settings);

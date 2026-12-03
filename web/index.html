@@ -3,360 +3,368 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI CallBridge 설치</title>
-<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<title>AI CallBridge</title>
+<link rel="stylesheet" href="style.css">
 <style>
-  :root {
-    --bg: #f6f6f3; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e2e2dc;
-    --accent: #1f6feb; --accent-text: #ffffff; --ok: #1a7f37; --err: #c62828; --log: #111; --log-text: #d6d6d0;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #151514; --card: #1e1e1c; --text: #ecece6; --muted: #a0a098; --line: #33332f;
-            --accent: #4c8dff; --ok: #4ec27a; --err: #ff6b6b; --log: #0b0b0a; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
-  h2 { font-size: 17px; margin: 0 0 12px; }
-  h2 span { color: var(--accent); margin-right: 6px; }
-  p { margin: 0 0 12px; }
-  .muted { color: var(--muted); font-size: 13px; }
-  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
-           border-radius: 8px; padding: 8px 14px; cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-  button:disabled { opacity: .45; cursor: default; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
-  input, textarea, select { width: 100%; font: inherit; color: var(--text); background: var(--bg);
-                    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-  textarea { min-height: 260px; font-size: 13px; line-height: 1.5; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
-  #status { margin-top: 12px; font-size: 14px; min-height: 1.6em; }
-  #status.ok { color: var(--ok); } #status.err { color: var(--err); }
-  .build { color: var(--muted); font-size: 13px; margin: -16px 0 24px; }
-  .build b { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
-  #device-build { margin: 12px 0 0; font-size: 14px; }
-  #device-build:empty { display: none; }
-  #device-build.ok { color: var(--ok); } #device-build.warn { color: var(--err); }
-  pre { background: var(--log); color: var(--log-text); border-radius: 8px; padding: 12px; margin: 0;
-        height: 280px; overflow: auto; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-all; }
-  #unsupported { display: none; color: var(--err); }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; }
+  nav a { padding: 6px 12px; border-radius: 8px; text-decoration: none; color: var(--text); }
+  nav a.active { background: var(--card); border: 1px solid var(--line); font-weight: 600; }
+  .page { display: none; } .page.active { display: block; }
+  .call { border-top: 1px solid var(--line); padding: 10px 0; }
+  .call:first-child { border-top: 0; }
+  .call summary { cursor: pointer; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; list-style: none; }
+  .call summary::-webkit-details-marker { display: none; }
+  .when { color: var(--muted); font-size: 13px; min-width: 96px; }
+  .num { font-weight: 600; }
+  .badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--soft); }
+  .badge.ai { color: var(--ok); } .badge.failed, .badge.missed { color: var(--err); } .badge.transferred { color: var(--accent); }
+  .note { font-size: 14px; color: var(--muted); width: 100%; padding-left: 106px; }
+  @media (max-width: 560px) { .note { padding-left: 0; } }
+  .detail { margin: 10px 0 4px; display: grid; gap: 10px; }
+  .lines { display: grid; gap: 4px; font-size: 14px; }
+  .lines b { display: inline-block; min-width: 40px; color: var(--muted); font-weight: 500; }
+  audio { width: 100%; height: 36px; }
+  #live .lines { max-height: 260px; overflow: auto; }
+  #preview { font-family: inherit; font-size: 14px; }
+  .steps { margin: 0; padding-left: 20px; } .steps li { margin-bottom: 6px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>AI CallBridge</h1>
-  <p class="sub">ESP32-WROOM-32 단독형 — 브라우저에서 펌웨어를 굽고 설정합니다.</p>
-  <p class="build">펌웨어 빌드 <b id="page-build"></b> <span id="page-built"></span></p>
-  <p id="unsupported">이 브라우저는 USB 시리얼(Web Serial)을 지원하지 않습니다. PC의 크롬이나 엣지로 열어 주세요.</p>
-
-  <section>
-    <h2><span>①</span>펌웨어 설치</h2>
-    <p>ESP32를 USB로 연결하고 버튼을 누른 뒤 목록에서 포트를 고르세요. 처음 설치할 때는 "지우기"를 선택하세요. 업데이트할 때 지우지 않으면 설정과 페어링이 유지됩니다.</p>
-    <esp-web-install-button id="install" manifest="manifest.json">
-      <button slot="activate" class="primary">ESP32에 설치</button>
-    </esp-web-install-button>
-    <p class="muted" style="margin-top:12px">아래 ② 설정에서 기기에 연결해 둔 상태라면, 설치 버튼을 누를 때 자동으로 연결을 끊습니다.</p>
-  </section>
-
-  <section>
-    <h2><span>②</span>설정</h2>
+  <header>
+    <h1>AI CallBridge</h1>
     <div class="row">
-      <button id="connect" class="primary">기기 연결</button>
-      <button id="disconnect" disabled>연결 끊기</button>
-      <button id="pair" disabled>새 폰 페어링</button>
-      <button id="status-btn" disabled>상태 확인</button>
-      <button id="speed-btn" disabled>AI 속도 시험</button>
-      <button id="call-test-btn" disabled>통화 흉내 시험</button>
+      <span class="chip" id="chip-device">기기</span>
+      <span class="chip" id="chip-phone">폰</span>
+      <button id="logout">로그아웃</button>
     </div>
-    <p id="device-build"></p>
+  </header>
+  <nav>
+    <a href="#home">전화</a><a href="#calls">통화 기록</a><a href="#settings">비서 설정</a>
+    <a href="#device">기기·펌웨어</a><a href="#claude">Claude 연결</a>
+  </nav>
 
-    <div class="grid">
-      <div><label for="wifi_ssid">Wi-Fi 이름</label><input id="wifi_ssid" autocomplete="off"></div>
-      <div><label for="wifi_pass">Wi-Fi 비밀번호</label><input id="wifi_pass" type="password" autocomplete="new-password"></div>
-      <div><label for="api_key">API 키 (OpenAI 키 또는 중계 서버 토큰)</label><input id="api_key" type="password" autocomplete="off"></div>
-      <div><label for="rings">자동응답까지 벨 횟수 (1번 ≈ 3초)</label><input id="rings" type="number" min="1" max="10" value="2"></div>
-    </div>
-    <label for="ai_url">AI 서버 — OpenAI 직접이면 그대로, 직접 운영하는 중계 서버(Gemini)면 그 주소</label>
-    <input id="ai_url" value="wss://api.openai.com/v1/realtime" autocomplete="off" spellcheck="false">
-    <div class="grid">
-      <div><label for="model">OpenAI Realtime 모델 (gpt-realtime-2.1-mini 또는 gpt-realtime-2.1)</label><input id="model" value="gpt-realtime-2.1-mini"></div>
-      <div><label for="coex">무선 우선 (통화 중 AI 음성이 끊기면 Wi-Fi 우선)</label>
-        <select id="coex">
-          <option value="balance">균형 (기본)</option>
-          <option value="wifi">Wi-Fi 우선</option>
-          <option value="bt">블루투스 우선</option>
-        </select></div>
-    </div>
-    <label for="prompt">AI 지시문 (회사 정보, 인사말, 업무 규칙) — 비우고 저장하면 기본 지시문으로 돌아갑니다</label>
-    <textarea id="prompt" spellcheck="false"></textarea>
+  <div class="page" id="page-home">
+    <section id="live">
+      <h2>지금</h2>
+      <p id="live-text" class="muted">통화 없음</p>
+      <div class="lines" id="live-lines"></div>
+      <div class="row" style="margin-top:12px"><button id="hangup" class="danger" hidden>끊기</button></div>
+    </section>
+    <section>
+      <h2>AI 비서로 전화 걸기</h2>
+      <p class="muted">AI 비서가 상대에게 AI 비서임을 밝히고 용건을 처리한 뒤, 정해진 내용을 메모로 남깁니다.</p>
+      <form id="dial-form">
+        <label for="dial-number">전화번호</label>
+        <input id="dial-number" inputmode="tel" placeholder="01012345678" required>
+        <label for="dial-task">용건 — 말할 것, 확인할 것, 안 될 때 대안까지</label>
+        <textarea id="dial-task" required placeholder="예) 12월 5일 저녁 7시 4명 예약. 안 되면 6시~8시 사이 가능한 시간을 물어본다. 예약자 이름은 이원호."></textarea>
+        <div class="row" style="margin-top:12px">
+          <button class="primary" id="dial">걸기</button><span id="dial-msg"></span>
+        </div>
+      </form>
+    </section>
+  </div>
 
-    <div class="row" style="margin-top:12px">
-      <button id="save" class="primary" disabled>저장하고 재시작</button>
-      <span class="muted">비밀번호·API 키 칸을 비워 두면 저장된 값을 그대로 씁니다.</span>
-    </div>
-    <div id="status"></div>
-  </section>
+  <div class="page" id="page-calls">
+    <section>
+      <div class="row" style="justify-content:space-between"><h2>통화 기록</h2><button id="reload-calls">새로고침</button></div>
+      <div id="calls"></div>
+    </section>
+  </div>
 
-  <section>
-    <h2><span>③</span>기기 로그</h2>
-    <p class="muted">통화 중 대화 내용, 접수 메모, 메모리 상태가 여기에 표시됩니다.</p>
-    <pre id="log"></pre>
-    <div class="row" style="margin-top:8px"><button id="clear">지우기</button></div>
-  </section>
+  <div class="page" id="page-settings">
+    <section>
+      <h2>비서 설정</h2>
+      <form id="settings-form">
+        <div class="grid">
+          <div><label for="owner_name">대표 이름</label><input id="owner_name" placeholder="이원호"></div>
+          <div><label for="owner_title">호칭</label><input id="owner_title" placeholder="대표"></div>
+        </div>
+        <label for="company">소속</label><input id="company" placeholder="OO모션">
+        <label for="greeting">첫 인사 — 비우면 "안녕하세요, (이름 호칭)님의 AI 비서입니다. 무엇을 도와드릴까요?"</label>
+        <input id="greeting">
+        <label for="callback_hours">회신 가능 시간</label>
+        <input id="callback_hours" placeholder="평일 오전 10시~오후 6시">
+        <label for="transfer_rules">바로 연결할 사람·경우 (AI 가 대표님 폰으로 넘깁니다)</label>
+        <textarea id="transfer_rules" placeholder="가족, 거래처 김OO 실장, 사고·장애 같은 급한 일"></textarea>
+        <label for="extra">추가 지시 (회사 소개, 자주 묻는 질문, 말투 등)</label>
+        <textarea id="extra" style="min-height:120px"></textarea>
+
+        <h2 style="margin-top:20px">전화 받기</h2>
+        <label class="check"><input type="checkbox" id="auto_answer"> AI 가 전화를 받는다</label>
+        <label for="answer_after">벨이 울리고 몇 초 뒤에 받을까요 (그 사이에는 폰으로 직접 받을 수 있습니다)</label>
+        <input id="answer_after" type="number" min="0" max="60" style="max-width:120px">
+        <label for="ring_through">AI 가 받지 않을 번호 (한 줄에 하나 — 폰에서 계속 울립니다)</label>
+        <textarea id="ring_through" placeholder="01012345678"></textarea>
+
+        <div class="row" style="margin-top:16px">
+          <button class="primary" id="save-settings">저장</button><span id="settings-msg"></span>
+        </div>
+      </form>
+    </section>
+    <section>
+      <h2>AI 에게 주는 지시문 (미리보기)</h2>
+      <p class="muted">위 설정으로 만듭니다. AI 임을 밝히기, 개인정보·송금 요구 거절은 늘 들어갑니다. 저장하면 다음 통화부터 씁니다.</p>
+      <pre id="preview"></pre>
+    </section>
+  </div>
+
+  <div class="page" id="page-device">
+    <section>
+      <h2>기기에 넣을 값</h2>
+      <p>펌웨어 설치 페이지의 설정 칸에 아래 두 값과 Wi-Fi 를 넣으면 기기가 이 서버에 늘 붙어 있습니다.</p>
+      <label>서버 주소</label>
+      <div class="copy"><input id="cfg-server" readonly><button data-copy="cfg-server">복사</button></div>
+      <label>접속 키</label>
+      <div class="copy"><input id="cfg-key" type="password" readonly><button data-copy="cfg-key">복사</button>
+        <button id="show-key">보기</button></div>
+    </section>
+    <section>
+      <h2>펌웨어 설치·업데이트</h2>
+      <p id="install-https">PC 의 크롬이나 엣지에서 <a href="install.html">설치 페이지</a>를 여세요. ESP32 를 USB 로 연결하고 설치한 뒤,
+        같은 페이지에서 Wi-Fi·서버 주소·접속 키를 넣고 폰과 페어링합니다. 서버 주소와 접속 키는 자동으로 채워집니다.</p>
+      <p id="install-http" hidden>이 서버는 HTTPS 가 아니라서 브라우저가 USB 시리얼을 허락하지 않습니다.
+        <a href="https://ez2k.github.io/voiceops/" target="_blank" rel="noopener">GitHub 설치 페이지</a>를 쓰고, 위 두 값을 복사해 넣으세요.</p>
+      <p class="muted" id="device-version"></p>
+    </section>
+  </div>
+
+  <div class="page" id="page-claude">
+    <section>
+      <h2>Claude 에서 전화 걸기·통화 기록 보기 (MCP)</h2>
+      <label>MCP 주소</label>
+      <div class="copy"><input id="mcp-url" readonly><button data-copy="mcp-url">복사</button></div>
+      <h2 style="margin-top:20px">claude.ai · Claude 앱</h2>
+      <ol class="steps" id="claude-ai-steps">
+        <li>설정 → 커넥터 → <b>사용자 지정 커넥터 추가</b>에 위 MCP 주소를 넣습니다.</li>
+        <li>연결하면 이 서버의 로그인 화면이 열립니다. 접속 키를 넣고 허락합니다.</li>
+        <li>대화에서 "01012345678 에 전화해서 내일 7시 4명 예약해 줘"처럼 부탁합니다.</li>
+      </ol>
+      <p class="warn" id="claude-ai-http" hidden>claude.ai 커넥터는 HTTPS 주소만 됩니다. 서버를 도메인(또는 sslip.io)과 함께 다시 설치하세요.</p>
+      <h2 style="margin-top:20px">Claude Code</h2>
+      <pre id="claude-code"></pre>
+    </section>
+  </div>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const PROMPT_CHUNK = 300;         // base64 한 줄 길이 (펌웨어와 같게, 4의 배수)
-const PROMPT_MAX_BYTES = 8192;
-// 배포할 때 CI(web-flasher.yml)가 빌드 번호와 시각으로 바꿔 넣는다. 그대로면 직접 띄운 개발용 페이지.
-const PAGE_BUILD = "__BUILD__";
-const PAGE_BUILT = "__BUILT__";
-const PAGE_IS_DEV = PAGE_BUILD.startsWith("__");
+const RESULTS = { ai: "AI 응대", transferred: "대표님께 연결", human: "직접 통화", missed: "부재중",
+                  no_answer: "상대 안 받음", failed: "오류" };
+const STATES = { ringing: "울리는 중", dialing: "거는 중", active: "통화 중", ended: "끝" };
+// 폰 블루투스 상태 (components/phone): slc = 통화 제어까지 연결됨
+const PHONE = { slc: "폰 연결됨", connected: "폰 연결 중", connecting: "폰 연결 중", disconnecting: "폰 연결 끊는 중",
+                disconnected: "폰 연결 안 됨" };
+let status = null;
 
-let port = null, reader = null, writer = null;
-let lineBuf = "", promptB64 = "", loadedPrompt = "";
-let waiters = [];
-let deviceBuild = null;
-
-$("page-build").textContent = PAGE_IS_DEV ? "dev" : PAGE_BUILD;
-$("page-built").textContent = PAGE_IS_DEV ? "(배포되지 않은 개발용 페이지)" : `· ${PAGE_BUILT}`;
-
-if (!("serial" in navigator)) {
-  $("unsupported").style.display = "block";
-  $("connect").disabled = true;
-}
-
-function showDeviceBuild(version) {
-  deviceBuild = version;
-  const el = $("device-build");
-  if (version === null) { el.textContent = ""; el.className = ""; return; }
-  if (version === "") {
-    el.textContent = "기기 펌웨어: 빌드 번호가 없는 이전 펌웨어입니다 — ①에서 설치해 업데이트하세요.";
-    el.className = "warn";
-  } else if (PAGE_IS_DEV || version === PAGE_BUILD) {
-    el.textContent = `기기 펌웨어: ${version}${version === PAGE_BUILD ? " (최신)" : ""}`;
-    el.className = "ok";
-  } else {
-    el.textContent = `기기 펌웨어: ${version} — 이 페이지의 펌웨어(${PAGE_BUILD})와 다릅니다. ①에서 설치하면 업데이트됩니다.`;
-    el.className = "warn";
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") el.className = v; else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v);
   }
+  for (const c of children.flat()) if (c != null && c !== false) el.append(c);
+  return el;
 }
 
-function setStatus(text, kind = "") {
-  $("status").textContent = text;
-  $("status").className = kind;
-}
-
-function log(line) {
-  const el = $("log");
-  const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
-  el.textContent += line + "\n";
-  if (el.textContent.length > 200000) el.textContent = el.textContent.slice(-150000);
-  if (atBottom) el.scrollTop = el.scrollHeight;
-}
-
-function toB64(text) {
-  let bin = "";
-  for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
-  return btoa(bin);
-}
-
-function fromB64(b64) {
-  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
-function waitFor(match, timeoutMs = 3000) {
-  return new Promise((resolve) => {
-    const w = { match, resolve };
-    waiters.push(w);
-    setTimeout(() => { waiters = waiters.filter((x) => x !== w); resolve(null); }, timeoutMs);
+async function api(path, options = {}) {
+  const res = await fetch(`api/${path}`, {
+    ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
+  if (res.status === 401) {
+    location.href = `login?next=${encodeURIComponent(location.hash)}`;
+    throw new Error("로그인이 필요합니다");
+  }
+  const data = await res.json();
+  if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error));
+  return data;
 }
 
-function onLine(raw) {
-  const line = raw.replace(/\x1b\[[0-9;]*m/g, "");
-  log(line);
-  for (const w of [...waiters]) {
-    if (w.match(line)) { waiters = waiters.filter((x) => x !== w); w.resolve(line); }
-  }
-
-  let m;
-  if ((m = line.match(/^cfg value (\w+)=(.*)$/))) {
-    const [, key, value] = m;
-    if (key === "wifi_ssid") $("wifi_ssid").value = value;
-    if (key === "model") $("model").value = value;
-    if (key === "ai_url") $("ai_url").value = value;
-    if (key === "rings") $("rings").value = value;
-    if (key === "coex") $("coex").value = value;
-    if (key === "version") showDeviceBuild(value);
-    if (key === "wifi_pass") $("wifi_pass").placeholder = value ? "저장됨 — 바꿀 때만 입력" : "";
-    if (key === "api_key") $("api_key").placeholder = value ? `저장됨 (${value}) — 바꿀 때만 입력` : "";
-  } else if ((m = line.match(/^cfg prompt data (\S+)$/))) {
-    promptB64 += m[1];
-  } else if (line === "cfg prompt end") {
-    loadedPrompt = fromB64(promptB64);
-    $("prompt").value = loadedPrompt;
-    promptB64 = "";
-  } else if ((m = line.match(/^CALLBRIDGE READY ?(\S*)/))) {
-    setStatus("기기가 준비됐습니다.", "ok");
-    if (m[1]) showDeviceBuild(m[1]);
-  }
+function when(iso) {
+  if (!iso) return "";
+  const d = new Date(iso), now = new Date();
+  const time = d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === now.toDateString() ? time : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
 }
 
-async function readLoop() {
-  const decoder = new TextDecoder();
-  reader = port.readable.getReader();
+function noteText(n) {
+  return [n.name, n.request, n.callback_number && `회신 ${n.callback_number}`, n.urgency === "급함" && "급함"]
+    .filter(Boolean).join(" · ");
+}
+
+function lines(call) {
+  return h("div", { class: "lines" }, call.transcript.map((t) => h("div", {}, h("b", {}, t.who), " ", t.text)));
+}
+
+// ---- 화면 전환 ----
+
+function show() {
+  const name = (location.hash || "#home").slice(1);
+  for (const p of document.querySelectorAll(".page")) p.classList.toggle("active", p.id === `page-${name}`);
+  for (const a of document.querySelectorAll("nav a")) a.classList.toggle("active", a.getAttribute("href") === `#${name}`);
+  if (name === "calls") loadCalls();
+  if (name === "settings") loadSettings();
+  if (name === "device") loadDevice();
+}
+addEventListener("hashchange", show);
+
+// ---- 상태 (2초마다) ----
+
+async function refresh() {
   try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      lineBuf += decoder.decode(value, { stream: true });
-      let i;
-      while ((i = lineBuf.indexOf("\n")) >= 0) {
-        onLine(lineBuf.slice(0, i).replace(/\r$/, ""));
-        lineBuf = lineBuf.slice(i + 1);
-      }
-    }
-  } catch (e) {
-    log(`[읽기 중단] ${e.message}`);
+    status = await api("status");
+  } catch {
+    return;
+  }
+  const d = status.device;
+  $("chip-device").textContent = d.online ? `기기 연결됨${d.version ? ` · ${d.version}` : ""}` : "기기 꺼짐";
+  $("chip-device").className = `chip ${d.online ? "on" : "off"}`;
+  $("chip-phone").textContent = PHONE[d.phone] || (d.phone ? `폰 ${d.phone}` : "폰 모름");
+  $("chip-phone").className = `chip ${d.phone === "slc" ? "on" : "off"}`;
+
+  const call = status.call;
+  $("hangup").hidden = !call;
+  $("live-lines").replaceChildren(call ? lines(call) : "");
+  $("live-text").textContent = call
+    ? `${call.direction === "in" ? "받는 전화" : "거는 전화"} ${call.number || "번호 표시 없음"} — ${STATES[call.status] || call.status}`
+      + (call.task ? ` · 용건: ${call.task}` : "")
+    : status.busy ? "폰에서 통화 중" : "통화 없음";
+  $("mcp-url").value = status.mcp;
+  const https = status.server.startsWith("https://");
+  $("claude-ai-http").hidden = https;
+  $("claude-code").textContent =
+    `claude mcp add --transport http callbridge ${status.mcp} --header "Authorization: Bearer <접속 키>"`;
+}
+
+$("hangup").addEventListener("click", () => api("hangup", { method: "POST" }));
+
+// ---- 전화 걸기 ----
+
+$("dial-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("dial").disabled = true;
+  $("dial-msg").textContent = "";
+  try {
+    const call = await api("calls", { method: "POST",
+      body: JSON.stringify({ number: $("dial-number").value, task: $("dial-task").value }) });
+    $("dial-msg").textContent = `거는 중 (${call.id})`;
+    $("dial-msg").className = "ok";
+    refresh();
+  } catch (err) {
+    $("dial-msg").textContent = err.message;
+    $("dial-msg").className = "err";
   } finally {
-    reader.releaseLock();
-    reader = null;
+    $("dial").disabled = false;
+  }
+});
+
+// ---- 통화 기록 ----
+
+async function loadCalls() {
+  const calls = await api("calls?limit=100");
+  $("calls").replaceChildren(calls.length ? "" : h("p", { class: "muted" }, "아직 통화가 없습니다."));
+  for (const c of calls) {
+    const summary = h("summary", {},
+      h("span", { class: "when" }, when(c.started)),
+      h("span", { class: "num" }, `${c.direction === "in" ? "↙" : "↗"} ${c.number || "번호 표시 없음"}`),
+      h("span", { class: `badge ${c.result}` }, RESULTS[c.result] || STATES[c.status] || c.status),
+      c.notes.length ? h("span", { class: "note" }, c.notes.map(noteText).join(" / ")) : null);
+    const detail = h("div", { class: "detail" },
+      c.task ? h("div", {}, h("b", {}, "용건 "), c.task) : null,
+      c.error ? h("div", { class: "err" }, c.error) : null,
+      c.notes.length ? h("div", {}, h("b", {}, "메모"), h("ul", {}, c.notes.map((n) => h("li", {}, noteText(n))))) : null,
+      c.transcript.length ? lines(c) : h("p", { class: "muted" }, "대화 없음"),
+      h("div", { class: "audios" }));
+    const item = h("details", { class: "call" }, summary, detail);
+    item.addEventListener("toggle", () => {
+      const box = detail.querySelector(".audios");
+      if (!item.open || box.childElementCount) return;
+      for (const kind of c.audio) {
+        box.append(h("div", {}, h("span", { class: "muted" }, kind === "ai" ? "AI 목소리" : "상대 목소리"),
+          h("audio", { controls: "", preload: "none", src: `api/calls/${c.id}/${kind}.wav` })));
+      }
+    });
+    $("calls").append(item);
   }
 }
+$("reload-calls").addEventListener("click", loadCalls);
 
-async function send(line) {
-  await writer.write(new TextEncoder().encode(line + "\n"));
-}
+// ---- 비서 설정 ----
 
-async function command(line, okPrefix) {
-  const replied = waitFor((l) => l.startsWith(`cfg ok ${okPrefix}`) || l.startsWith(`cfg err ${okPrefix}`));
-  await send(line);
-  const reply = await replied;
-  if (!reply) throw new Error(`응답 없음: ${okPrefix}`);
-  if (reply.startsWith("cfg err")) throw new Error(reply.slice(8));
+const TEXT_FIELDS = ["owner_name", "owner_title", "company", "greeting", "callback_hours", "transfer_rules", "extra"];
+
+function fillSettings({ settings, preview }) {
+  for (const k of TEXT_FIELDS) $(k).value = settings[k];
+  $("auto_answer").checked = settings.auto_answer;
+  $("answer_after").value = settings.answer_after;
+  $("ring_through").value = settings.ring_through.join("\n");
+  $("preview").textContent = preview;
 }
 
 async function loadSettings() {
-  promptB64 = "";
-  const shown = waitFor((l) => l === "cfg end show");
-  await send("cfg show");
-  const answered = (await shown) !== null;
-  const prompted = waitFor((l) => l === "cfg prompt end", 5000);
-  await send("cfg prompt get");
-  await prompted;
-  return answered;
+  fillSettings(await api("settings"));
 }
 
-function setConnected(on) {
-  $("connect").disabled = on || !("serial" in navigator);
-  for (const id of ["disconnect", "pair", "status-btn", "speed-btn", "call-test-btn", "save"]) $(id).disabled = !on;
-}
-
-async function connect() {
+$("settings-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(TEXT_FIELDS.map((k) => [k, $(k).value]));
+  body.auto_answer = $("auto_answer").checked;
+  body.answer_after = Number($("answer_after").value || 0);
+  body.ring_through = $("ring_through").value.split("\n").map((s) => s.trim()).filter(Boolean);
   try {
-    port = await navigator.serial.requestPort();
-    await port.open({ baudRate: 115200 });
-    await port.setSignals({ dataTerminalReady: false, requestToSend: false });
-  } catch (e) {
-    setStatus(`연결하지 못했습니다: ${e.message}`, "err");
-    port = null;
-    return;
+    fillSettings(await api("settings", { method: "PUT", body: JSON.stringify(body) }));
+    $("settings-msg").textContent = "저장했습니다. 다음 통화부터 씁니다.";
+    $("settings-msg").className = "ok";
+  } catch (err) {
+    $("settings-msg").textContent = `저장하지 못했습니다: ${err.message}`;
+    $("settings-msg").className = "err";
   }
-  writer = port.writable.getWriter();
-  showDeviceBuild(null);
-  readLoop();
-  setConnected(true);
-  setStatus("연결됨 — 설정을 불러오는 중…");
-  await new Promise((r) => setTimeout(r, 1500));  // 포트를 열 때 기기가 재시작될 수 있다
-  const answered = await loadSettings();
-  if (answered && deviceBuild === null) showDeviceBuild("");  // 설정은 답했는데 버전이 없다 = 이전 펌웨어
-  setStatus("연결됨", "ok");
-}
+});
 
-async function disconnect() {
-  if (!port) return;
-  try {
-    if (reader) await reader.cancel();
-    if (writer) { writer.releaseLock(); writer = null; }
-    await port.close();
-  } catch (e) {
-    log(`[연결 끊기 오류] ${e.message}`);
-  }
-  port = null;
-  setConnected(false);
-  showDeviceBuild(null);
-  setStatus("연결 끊김");
-}
+// ---- 기기 ----
 
-async function save() {
-  const prompt = $("prompt").value;
-  if (new TextEncoder().encode(prompt).length > PROMPT_MAX_BYTES) {
-    setStatus(`지시문이 너무 깁니다 (최대 ${PROMPT_MAX_BYTES}바이트).`, "err");
-    return;
-  }
-  $("save").disabled = true;
+async function loadDevice() {
+  const cfg = await api("device-config");
+  $("cfg-server").value = cfg.server;
+  $("cfg-key").value = cfg.key;
+  const https = cfg.server.startsWith("https://");
+  $("install-https").hidden = !https;
+  $("install-http").hidden = https;
   try {
-    setStatus("저장 중…");
-    const fields = ["wifi_ssid", "wifi_pass", "ai_url", "api_key", "model", "rings", "coex"];
-    for (const key of fields) {
-      const value = key === "wifi_pass" ? $(key).value : $(key).value.trim();
-      if (value === "") continue;  // 빈 칸은 저장된 값을 그대로 둔다
-      if (/[\r\n]/.test(value)) throw new Error(`${key}에 줄바꿈이 있습니다`);
-      await command(`cfg set ${key} ${value}`, key);
+    const res = await fetch("firmware/manifest.json");
+    if (!res.ok) throw new Error(res.statusText);
+    const m = await res.json();
+    const dev = status && status.device.version;
+    $("device-version").textContent = `최신 펌웨어 ${m.version}` + (dev ? ` · 기기 ${dev}${dev === m.version ? " (최신)" : " — 업데이트하세요"}` : "");
+  } catch {
+    $("device-version").textContent = "";
+  }
+}
+$("show-key").addEventListener("click", () => {
+  $("cfg-key").type = $("cfg-key").type === "password" ? "text" : "password";
+});
+for (const b of document.querySelectorAll("[data-copy]")) {
+  b.addEventListener("click", async () => {
+    const input = $(b.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(input.value);  // HTTPS 에서만 된다
+      b.textContent = "복사됨";
+      setTimeout(() => { b.textContent = "복사"; }, 1500);
+    } catch {
+      input.type = "text";
+      input.select();
     }
-    if (prompt.trim() === "") {
-      await command("cfg prompt reset", "prompt");
-    } else if (prompt !== loadedPrompt) {
-      await command("cfg prompt begin", "prompt begin");
-      const b64 = toB64(prompt);
-      for (let i = 0; i < b64.length; i += PROMPT_CHUNK) {
-        await send(`cfg prompt data ${b64.slice(i, i + PROMPT_CHUNK)}`);
-        await new Promise((r) => setTimeout(r, 30));
-      }
-      await command("cfg prompt end", "prompt");
-    }
-    const restarted = waitFor((l) => l.startsWith("CALLBRIDGE READY"), 15000);
-    await command("cfg reboot", "reboot");
-    setStatus("저장했습니다. 기기가 재시작합니다…", "ok");
-    $("wifi_pass").value = "";
-    $("api_key").value = "";
-    if (await restarted) await loadSettings();
-  } catch (e) {
-    setStatus(`저장하지 못했습니다: ${e.message}`, "err");
-  } finally {
-    $("save").disabled = !port;
-  }
+  });
 }
 
-$("connect").addEventListener("click", connect);
-$("disconnect").addEventListener("click", disconnect);
-$("save").addEventListener("click", save);
-$("pair").addEventListener("click", async () => {
-  await send("pair");
-  setStatus("페어링 모드 — 폰의 블루투스 설정에서 \"AI CallBridge\"를 선택하세요.", "ok");
+$("logout").addEventListener("click", async () => {
+  await fetch("api/logout", { method: "POST" });
+  location.href = "login";
 });
-$("status-btn").addEventListener("click", () => send("status"));
-$("speed-btn").addEventListener("click", async () => {
-  await send("aitest");
-  setStatus("AI 속도 시험 중 (20초, 전화 없이) — 결과는 ③ 로그의 \"속도 시험 끝\" 줄에 나옵니다.", "ok");
-});
-// 전화 없이 폰의 통화 음성 채널만 열어 실제 통화처럼 시험한다 (블루투스가 무선을 차지하는 상황)
-$("call-test-btn").addEventListener("click", async () => {
-  await send("aitest call");
-  setStatus("통화 흉내 시험 중 (약 25초) — 결과는 ③ 로그의 \"통화 흉내 시험 끝\" 줄에 나옵니다.", "ok");
-});
-$("clear").addEventListener("click", () => { $("log").textContent = ""; });
-// 설치 도구가 포트를 쓸 수 있도록 먼저 연결을 끊는다
-$("install").addEventListener("click", disconnect, { capture: true });
+
+refresh().then(show);
+setInterval(refresh, 2000);
 </script>
 </body>
 </html>

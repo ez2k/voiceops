@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# AI CallBridge — Gemini 중계 서버 한 번에 설치 (Debian·Ubuntu)
+# AI CallBridge 서버 한 번에 설치 (Debian·Ubuntu) — 기기 상시 연결, Gemini Live, 비서 설정 웹 페이지, MCP
 #
 #   설치할 디렉토리로 가서:  curl -fsSL https://raw.githubusercontent.com/ez2k/voiceops/main/relay/install.sh | sudo bash
 #
 # 지금 디렉토리 아래 voiceops/ 에 설치한다 (이미 voiceops 저장소 안이면 그 저장소를 쓴다).
-# 서비스는 sudo 를 실행한 사용자 권한으로 돈다. 키·토큰·접수 메모·대화록도 모두 그 안(relay/)에 둔다.
+# 서비스는 sudo 를 실행한 사용자 권한으로 돈다. 키, 비서 설정, 통화 기록·녹음도 모두 그 안(relay/)에 둔다.
 #
 # 옵션 (bash -s -- 뒤에):
 #   --domain relay.example.com   이 서버를 가리키는 도메인 (없으면 <공인IP>.sslip.io 를 씀)
-#   --no-tls                     암호화 없이 ws://공인IP:포트 로 연다 (시험용 — 토큰·음성이 그대로 오간다)
-#   --port 8766                  중계 서버 포트 (기본 8765). 키 파일에 적어 두므로 다시 실행할 때는 안 줘도 된다
+#   --no-tls                     암호화 없이 http://공인IP:포트 로 연다 (시험용 — 접속 키·음성이 그대로 오간다.
+#                                claude.ai 커넥터와 브라우저 펌웨어 설치는 HTTPS 에서만 된다)
+#   --port 8766                  서버 포트 (기본 8765). 키 파일에 적어 두므로 다시 실행할 때는 안 줘도 된다
 #
-# 하는 일: 패키지 설치 → 저장소 받기 → 파이썬 가상환경 → Gemini 키 입력·토큰 생성 → systemd 서비스
-#         → (기본) Caddy 로 Let's Encrypt 인증서와 wss:// → 끝에 기기에 넣을 값을 보여 준다.
-# 다시 실행하면 코드만 새로 받고 서비스를 다시 띄운다 (키·토큰은 그대로).
+# 하는 일: 패키지 설치 → 저장소 받기 → 파이썬 가상환경 → Gemini 키 입력·접속 키 생성 → systemd 서비스
+#         → (기본) Caddy 로 Let's Encrypt 인증서와 https:// → 끝에 웹 페이지 주소와 접속 키를 보여 준다.
+# 다시 실행하면 코드만 새로 받고 서비스를 다시 띄운다 (키·설정·기록은 그대로).
 set -euo pipefail
 
 REPO=https://github.com/ez2k/voiceops.git
@@ -27,7 +28,7 @@ else
     DIR=$PWD/voiceops
 fi
 ENV_FILE=$DIR/relay/geminirelay.env
-DATA_DIR=$DIR/relay/calls
+DATA_DIR=$DIR/relay/data
 
 say()  { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 die()  { printf '\n\033[31m설치 중단: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -82,7 +83,7 @@ as_user env "${uv_env[@]}" uv venv -q --python 3.12 "$DIR/relay/.venv"   # 라�
 as_user env "${uv_env[@]}" uv pip install -q --python "$DIR/relay/.venv/bin/python" -r "$DIR/relay/requirements.txt"
 echo "파이썬: $("$DIR/relay/.venv/bin/python" -V)"
 
-say "Gemini 키와 기기 토큰 ($ENV_FILE)"
+say "Gemini 키와 접속 키 ($ENV_FILE)"
 if [ ! -f "$ENV_FILE" ]; then
     [ -r /dev/tty ] || die "Gemini 키를 입력받을 터미널이 없습니다. GEMINI_API_KEY=… 를 $ENV_FILE 에 직접 쓰고 다시 실행하세요"
     printf 'Gemini API 키 (https://aistudio.google.com/apikey, 입력은 화면에 안 보입니다): '
@@ -100,6 +101,19 @@ TOKEN=$(sed -n 's/^RELAY_TOKEN=//p' "$ENV_FILE")
 [ -n "$PORT" ] || PORT=$(sed -n 's/^RELAY_PORT=//p' "$ENV_FILE")   # --port 가 없으면 지난번 포트
 PORT=${PORT:-8765}
 
+# 바깥 주소: 웹 페이지·기기·Claude 가 이 서버를 부르는 주소 (OAuth 발급자 주소로도 쓴다)
+PUBLIC_IP=$(curl -fsS -4 --max-time 10 https://api.ipify.org || true)
+if [ "$NO_TLS" -eq 1 ]; then
+    PUBLIC_URL="http://${PUBLIC_IP:-127.0.0.1}:$PORT"
+else
+    if [ -z "$DOMAIN" ]; then
+        [ -n "$PUBLIC_IP" ] || die "공인 IP 를 알 수 없습니다. --domain 으로 도메인을 주세요"
+        DOMAIN="$(echo "$PUBLIC_IP" | tr . -).sslip.io"   # 도메인이 없을 때: IP 를 이름으로 바꿔 주는 무료 DNS
+        echo "도메인이 없어 $DOMAIN 을 씁니다."
+    fi
+    PUBLIC_URL="https://$DOMAIN"
+fi
+
 say "서비스 (geminirelay)"
 HOST=127.0.0.1                       # 앞의 Caddy 만 받는다
 [ "$NO_TLS" -eq 1 ] && HOST=0.0.0.0   # 암호화 없이 밖에서 바로 받는다
@@ -109,8 +123,8 @@ if ss -ltnH "sport = :$PORT" | grep -q .; then
     ss -ltnpH "sport = :$PORT"
     die "포트 $PORT 를 위 프로그램이 쓰고 있습니다. 그 프로그램을 끄거나, 다른 포트로: … | sudo bash -s -- --port 8766 (원래 주던 옵션도 함께)"
 fi
-sed -i '/^RELAY_PORT=/d' "$ENV_FILE"   # 포트는 키 파일에 적어 둔다: 서비스가 읽고, 다음 실행도 같은 값을 쓴다
-echo "RELAY_PORT=$PORT" >> "$ENV_FILE"
+sed -i '/^RELAY_PORT=/d; /^RELAY_PUBLIC_URL=/d' "$ENV_FILE"   # 포트는 키 파일에 적어 둔다: 서비스가 읽고, 다음 실행도 같은 값을 쓴다
+printf 'RELAY_PORT=%s\nRELAY_PUBLIC_URL=%s\n' "$PORT" "$PUBLIC_URL" >> "$ENV_FILE"
 chown "$RUN_USER" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 sed -e "s|@DIR@|$DIR|g" -e "s|@USER@|$RUN_USER|g" -e "s|@HOST@|$HOST|g" \
@@ -119,43 +133,35 @@ systemctl daemon-reload
 systemctl enable -q geminirelay
 systemctl restart geminirelay
 
-# 서버가 떴는지: 토큰 없이 두드리면 401 이어야 한다
+# 서버가 떴는지: 로그인 없이 두드리면 401 이어야 한다
 for _ in $(seq 1 20); do
-    code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/v1/realtime" || true)
+    code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/status" || true)
     [ "$code" = "401" ] && break
     sleep 1
 done
-[ "$code" = "401" ] || { journalctl -u geminirelay -n 30 --no-pager; die "중계 서버가 뜨지 않았습니다 (위 로그 참고)"; }
-echo "중계 서버가 127.0.0.1:$PORT 에서 돌고 있습니다."
-
-PUBLIC_IP=$(curl -fsS -4 --max-time 10 https://api.ipify.org || true)
+[ "$code" = "401" ] || { journalctl -u geminirelay -n 30 --no-pager; die "서버가 뜨지 않았습니다 (위 로그 참고)"; }
+echo "서버가 $HOST:$PORT 에서 돌고 있습니다."
 
 if [ "$NO_TLS" -eq 1 ]; then
     command -v ufw >/dev/null && ufw status | grep -q "Status: active" && ufw allow "$PORT/tcp" >/dev/null
-    URL="ws://${PUBLIC_IP:-서버IP}:$PORT/v1/realtime"
 else
     say "암호화 (Caddy + Let's Encrypt)"
-    if [ -z "$DOMAIN" ]; then
-        [ -n "$PUBLIC_IP" ] || die "공인 IP 를 알 수 없습니다. --domain 으로 도메인을 주세요"
-        DOMAIN="$(echo "$PUBLIC_IP" | tr . -).sslip.io"   # 도메인이 없을 때: IP 를 이름으로 바꿔 주는 무료 DNS
-        echo "도메인이 없어 $DOMAIN 을 씁니다."
-    fi
     busy=$(ss -ltnp 2>/dev/null | awk '$4 ~ /:(80|443)$/' | grep -v caddy || true)
     if [ -n "$busy" ]; then
         echo "80·443 포트를 이미 다른 프로그램이 쓰고 있어 Caddy 를 설치하지 않습니다:"
         echo "$busy"
         echo
-        echo "쓰고 있는 웹 서버에 아래를 추가하세요 (nginx 예시, 인증서는 Let's Encrypt 로):"
+        echo "쓰고 있는 웹 서버에 $DOMAIN 사이트를 아래처럼 추가하세요 (nginx 예시, 인증서는 Let's Encrypt 로):"
         cat <<EOT
-    location /v1/realtime {
+    location / {
         proxy_pass http://127.0.0.1:$PORT;
         proxy_http_version 1.1;
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
+        proxy_buffering off;
         proxy_read_timeout 3600s;
     }
 EOT
-        URL="wss://$DOMAIN/v1/realtime"
     else
         caddy_existed=0
         command -v caddy >/dev/null && caddy_existed=1
@@ -181,7 +187,7 @@ EOT
         echo "인증서를 받는 중 (최대 90초)…"
         code=""
         for _ in $(seq 1 45); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/v1/realtime" || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/status" || true)
             [ "$code" = "401" ] && break
             sleep 2
         done
@@ -191,18 +197,17 @@ EOT
             echo "아직 https://$DOMAIN 에 닿지 않습니다. 확인할 것: 도메인이 이 서버 IP($PUBLIC_IP)를 가리키는지,"
             echo "클라우드 방화벽(보안 그룹)에서 80·443 이 열려 있는지. 고친 뒤 'sudo systemctl restart caddy'."
         fi
-        URL="wss://$DOMAIN/v1/realtime"
     fi
 fi
 
-say "끝 — 웹 설정 페이지 ② 에 넣을 값"
+say "끝"
 cat <<EOT
-  AI 서버 : $URL
-  API 키  : $TOKEN
-  모델    : 그대로 두어도 됩니다 (서버가 Gemini 모델로 바꿔 씁니다)
+  웹 페이지  : $PUBLIC_URL      ← 비서 설정, 통화 기록, 전화 걸기, 펌웨어 설치
+  접속 키    : $TOKEN      ← 웹 로그인, 기기, Claude 연결에 함께 씁니다
+  Claude MCP : $PUBLIC_URL/mcp
 
-  로그     : journalctl -u geminirelay -f
-  메모·대화록: $DATA_DIR
-  키·토큰  : $ENV_FILE
-  업데이트 : 이 명령을 다시 실행
+  로그       : journalctl -u geminirelay -f
+  설정·기록  : $DATA_DIR
+  키 파일    : $ENV_FILE
+  업데이트   : 이 명령을 다시 실행
 EOT

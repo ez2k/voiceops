@@ -1,5 +1,5 @@
-"""ESP32 단독형 펌웨어 ⇄ Gemini Live 중계 서버.
+"""AI CallBridge 서버.
 
-기기와는 OpenAI Realtime 방식(펌웨어가 쓰는 부분만, μ-law 8kHz)으로, Gemini 와는 Live API 로 이야기한다.
-그래서 펌웨어는 AI 서버 주소만 바꾸면 OpenAI 와 Gemini 를 오갈 수 있다.
+기기(ESP32)는 이 서버에 늘 붙어 있고, 서버가 통화를 관리한다: 받을지 정하고, Gemini Live 로 대화하고, 기록을 남긴다.
+같은 포트에서 비서 설정 웹 페이지와 MCP(Claude 에서 전화 걸기·통화 기록 보기)도 낸다.
 """

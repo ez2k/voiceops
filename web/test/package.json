@@ -1,5 +1,5 @@
 {
   "private": true,
-  "scripts": { "test": "node test_page.js" },
+  "scripts": { "test": "node test_install.js && node test_app.js" },
   "devDependencies": { "jsdom": "^24.0.0" }
 }

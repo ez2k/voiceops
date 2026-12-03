@@ -1,4 +1,9 @@
-websockets>=15
 google-genai>=2.34
+mcp>=2.3,<3
+starlette>=0.48
+uvicorn[standard]>=0.34
+websockets>=15
+httpx>=0.28
+pydantic>=2.12
 numpy>=1.26
 soxr>=0.5
