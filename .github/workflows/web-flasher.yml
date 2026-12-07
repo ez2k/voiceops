@@ -49,8 +49,8 @@ jobs:
         run: |
           echo "build ${CALLBRIDGE_BUILD} (${CALLBRIDGE_BUILT})"
           python3 web/make_site.py standalone/build site "$CALLBRIDGE_BUILD" "$CALLBRIDGE_BUILT"
-          cat site/manifest.json
-          ls -la site
+          cat site/firmware/manifest.json
+          ls -la site site/firmware
 
       - uses: actions/upload-pages-artifact@v3
         with:
