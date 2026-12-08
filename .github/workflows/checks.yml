@@ -50,7 +50,7 @@ jobs:
           cd web/test && npm install --no-audit --no-fund && npm test
 
   # 펌웨어에 내장한 루트 인증서(server_roots.pem)로 Let's Encrypt 인증서 체인이 확인되는지.
-  # valid-isrgrootx*.letsencrypt.org 는 Let's Encrypt 의 시험용 사이트 (서버 앞 Caddy 가 받는 인증서와 같은 루트).
+  # valid.x*.test-certs.letsencrypt.org 는 Let's Encrypt 의 시험용 사이트 (서버 앞 Caddy 가 받는 인증서와 같은 루트).
   # Let's Encrypt 가 루트를 바꾸면 여기서 먼저 깨진다 (기기에서는 "No matching trusted root" 로 연결 실패).
   tls-roots:
     runs-on: ubuntu-latest
@@ -59,7 +59,7 @@ jobs:
       - name: Verify real server chains against the embedded roots
         run: |
           set -e
-          for host in valid-isrgrootx1.letsencrypt.org valid-isrgrootx2.letsencrypt.org; do
+          for host in valid.x1.test-certs.letsencrypt.org valid.x2.test-certs.letsencrypt.org; do
             openssl s_client -connect "$host:443" -servername "$host" -showcerts </dev/null 2>/dev/null \
               | awk '/BEGIN CERT/{n++} n{print > ("cert" n ".pem")} /END CERT/{}'
             cat cert[2-9].pem > chain.pem 2>/dev/null || true
