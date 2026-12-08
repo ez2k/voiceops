@@ -197,6 +197,8 @@ def test_incoming_call(running):
             assert model == "gemini-test-live"
             assert "이원호 대표님의 AI 전화 비서" in config.system_instruction
             assert [f.name for f in config.tools[0].function_declarations] == ["end_call", "transfer_to_human", "save_note"]
+            vad = config.realtime_input_config.automatic_activity_detection
+            assert vad.start_of_speech_sensitivity == types.StartSensitivity.START_SENSITIVITY_LOW  # 맞장구에 안 끊기게
 
             # 기기: AI 통화 준비 → 첫 인사 요청, 상대 음성은 Gemini 로 (8kHz PCM)
             await ws.send(json.dumps({"type": "call", "state": "active", "ai": True}))
@@ -522,7 +524,7 @@ def test_interrupt_drops_unsent_audio(running, monkeypatch):
         loop = asyncio.get_running_loop()
         async with running(answer_after=0) as srv, srv.device() as ws:
             await start_ai_call(srv, ws)
-            await srv.gemini.turns.put([gemini_audio(2.0)])  # 2초 = 0.1초 조각 20개
+            await srv.gemini.turns.put([gemini_audio(2.0, "길게 설명드리면")])  # 2초 = 0.1초 조각 20개
             first = await recv(ws)
             assert isinstance(first, bytes)
             await asyncio.sleep(0.3)
@@ -537,5 +539,6 @@ def test_interrupt_drops_unsent_audio(running, monkeypatch):
             call = srv.manager.store.list()[0]
             with wave.open(str(srv.data_dir / "calls" / f"{call['id']}_ai.wav")) as w:
                 assert w.getnframes() == sent * 800  # 녹음도 기기로 실제 보낸 만큼만
+            assert call["transcript"][-1] == {**call["transcript"][-1], "who": "AI", "text": "길게 설명드리면 …(끊김)"}
 
     asyncio.run(go())

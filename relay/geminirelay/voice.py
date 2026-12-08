@@ -27,6 +27,14 @@ GEMINI_OUT_RATE = 24000  # Gemini 음성 출력은 항상 24kHz
 CHUNK_BYTES = 800        # AI 음성을 0.1초씩 묶어 보낸다
 AUDIO_LEAD_S = 1.0       # 기기가 내보내는 것보다 최대 이만큼만 앞서 보낸다 (기기 대기열보다 작게)
 DTMF_KEYS = set("0123456789*#")
+# 상대가 말하면 AI 는 말을 멈춘다 (Gemini 의 음성 감지). 전화 음성은 잡음이 많고 "네", "음" 같은 맞장구가 잦아
+# 기본값으로는 AI 가 말하다 자주 끊겼다 → 말이 시작됐다고 보는 기준을 낮은 민감도로, 짧은 소리는 끼어들기로 보지 않게.
+# prefix_padding_ms 는 문서마다 뜻이 다르게 적혀 있다 ("감지 전 앞부분 포함" / "말로 확정하기 전 필요한 길이"):
+# 어느 뜻이든 해가 없는 값으로 둔다.
+SPEECH_DETECTION = types.AutomaticActivityDetection(
+    start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_LOW,
+    prefix_padding_ms=300,
+)
 
 _STOP = object()
 
@@ -100,6 +108,7 @@ class Voice:
             tools=[types.Tool(function_declarations=declarations)],
             input_audio_transcription=types.AudioTranscriptionConfig(),
             output_audio_transcription=types.AudioTranscriptionConfig(),
+            realtime_input_config=types.RealtimeInputConfig(automatic_activity_detection=SPEECH_DETECTION),
         )
 
     # ---- 기기 → Gemini ----
@@ -141,10 +150,11 @@ class Voice:
             if sc.output_transcription and sc.output_transcription.text:
                 self._said += sc.output_transcription.text
             if sc.interrupted:  # 상대가 끼어들었다: 안 보낸 음성은 버리고 기기 대기열도 비운다
+                log.info("%s 상대가 말해서 AI 가 말을 멈춤", self._call.id)
                 self._gen += 1
                 self._down = None
                 self._chunk.clear()
-                self._flush_said()
+                self._flush_said(cut=True)
                 self._out.put_nowait((self._gen, {"type": "clear"}))
             elif sc.turn_complete:
                 self._end_turn()
@@ -221,9 +231,10 @@ class Voice:
             self._call.add_line("상대", self._heard.strip())
         self._heard = ""
 
-    def _flush_said(self) -> None:
+    def _flush_said(self, cut: bool = False) -> None:
+        """cut: 상대가 끼어들어 말을 멈췄다 — 통화 기록에서 어디서 끊겼는지 보이게"""
         if self._said.strip():
-            self._call.add_line("AI", self._said.strip())
+            self._call.add_line("AI", self._said.strip() + (" …(끊김)" if cut else ""))
         self._said = ""
 
     def _write_wav(self, kind: str, pcm: np.ndarray) -> None:
