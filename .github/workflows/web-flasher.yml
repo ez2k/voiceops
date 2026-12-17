@@ -1,4 +1,4 @@
-# 단독형 펌웨어를 빌드하고, 웹 설치·설정 페이지와 함께 GitHub Pages 로 배포한다.
+# 단독형 펌웨어와 USB 헤드셋 실험 펌웨어를 빌드하고, 웹 설치 페이지와 함께 GitHub Pages 로 배포한다.
 # 저장소 Settings → Pages → Source 를 "GitHub Actions" 로 한 번 설정해 두면 된다.
 name: web-flasher
 
@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - "standalone/**"
+      - "usb-headset/**"
       - "components/**"
       - "web/**"
       - ".github/workflows/web-flasher.yml"
@@ -43,14 +44,21 @@ jobs:
           idf.py build
           python3 -c 'import json,sys; v=json.load(open("build/project_description.json"))["project_version"]; sys.exit(0 if v==sys.argv[1] else f"firmware version {v!r} != {sys.argv[1]!r}")' "$CALLBRIDGE_BUILD"
 
+      - name: Build USB headset test firmware (ESP32-S3)
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cd usb-headset
+          idf.py build
+
       # 부트로더·파티션 표·앱을 따로 굽는다 → 지우기를 고르지 않으면 NVS(설정·페어링)가 남는다
       - name: Assemble site
         shell: bash
         run: |
           echo "build ${CALLBRIDGE_BUILD} (${CALLBRIDGE_BUILT})"
-          python3 web/make_site.py standalone/build site "$CALLBRIDGE_BUILD" "$CALLBRIDGE_BUILT"
-          cat site/firmware/manifest.json
-          ls -la site site/firmware
+          python3 web/make_site.py site "$CALLBRIDGE_BUILD" "$CALLBRIDGE_BUILT"
+          cat site/firmware/manifest.json site/usb-headset/firmware/manifest.json
+          ls -la site site/firmware site/usb-headset site/usb-headset/firmware
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -37,6 +37,8 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends libcjson-dev
           sh standalone/host_test/run.sh
+      - name: USB headset test firmware (button gestures)
+        run: sh usb-headset/host_test/run.sh
       - name: PC bridge
         run: |
           pip install pyserial numpy soxr google-genai pytest

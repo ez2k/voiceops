@@ -17,6 +17,11 @@ PC 연결형 휴대폰 ⇄ 블루투스 HFP ⇄ ESP32-WROOM-32 ⇄ USB ⇄ PC �
 
 두 펌웨어는 블루투스 통화 부분(`components/phone`)을 같이 씁니다.
 
+**실험: USB 헤드셋 (`usb-headset/`)** — 블루투스 대신 USB 로 폰에 붙는 방식을 시험하는 ESP32-S3 펌웨어입니다.
+폰에 USB 헤드셋(USB Audio Class 2.0 + 헤드셋 버튼 HID)으로 꽂혀서 통화 소리를 1초 뒤 되돌려 보내고 2초마다 "삐" 를 섞습니다.
+건 쪽 전화기에서 이 두 소리가 들리는지, 보드의 BOOT 버튼으로 전화를 받고 끊을 수 있는지(안드로이드식 Play/Pause, 아이폰식 Flash)를 봅니다.
+설치·로그·시험 순서: https://ez2k.github.io/voiceops/usb-headset/
+
 ---
 
 ## 단독형
@@ -144,6 +149,7 @@ standalone/              단독형 펌웨어
 relay/                   AI CallBridge 서버 (기기 연결, Gemini Live, 비서 설정, 통화 기록, 웹 페이지, MCP)
 web/                     웹 페이지: index.html(비서 관리), install.html(펌웨어 설치), login.html
 usb-bridge/              PC 연결형 펌웨어 (USB 프레임 링크)
+usb-headset/             실험: ESP32-S3 USB 헤드셋 펌웨어 (main/tusb: 디스크립터, web/: 설치·로그 페이지)
 bridge/                  PC 브리지 (파이썬: 링크, Gemini endpoint, 녹음)
 .github/workflows/       펌웨어 빌드 + 설치 페이지 배포(GitHub Pages) + 테스트
 ```
@@ -153,5 +159,6 @@ bridge/                  PC 브리지 (파이썬: 링크, Gemini endpoint, 녹�
 - `cd relay && python -m pytest` — 서버를 실제로 띄워 가짜 기기·가짜 Gemini 로 받기·걸기, MCP(접속 키·OAuth), 웹 API, 음성 흐름 제어. μ-law 를 펌웨어 C 구현과 전부 비교
 - `cd web/test && npm install && npm test` — 설치 페이지(가짜 시리얼 기기)와 비서 관리 페이지(가짜 서버 API)
 - `cd bridge && pip install pytest && python -m pytest` — PC 브리지 전체 (C 프레임 코덱 교차 검증, 가짜 Gemini 세션)
+- `usb-headset/host_test/run.sh` — USB 헤드셋 실험 펌웨어의 BOOT 버튼 누름 패턴(1번·2번·길게, 떨림 걸러내기)
 
-두 펌웨어 모두 GitHub Actions(ESP-IDF v6.1)에서 빌드되고, 위 테스트와 Let's Encrypt 인증서 체인 확인, 서버 설치 스크립트(실제 우분투 systemd)도 CI 에서 돌아갑니다 (`.github/workflows/checks.yml`).
+세 펌웨어 모두 GitHub Actions(ESP-IDF v6.1)에서 빌드되고, 위 테스트와 Let's Encrypt 인증서 체인 확인, 서버 설치 스크립트(실제 우분투 systemd)도 CI 에서 돌아갑니다 (`.github/workflows/checks.yml`).
